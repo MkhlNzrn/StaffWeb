@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Генерация лицензионного ключа</title>
+    <style>
+        :root{
+            --bg:#0b1020; --card:#121a33; --text:#e9ecff; --muted:#aab2d5;
+            --accent:#6ea8ff; --accent2:#7c5cff; --border:rgba(255,255,255,.12);
+            --danger:#ff4d6d; --field:#0f1730;
+        }
+        [data-theme="light"]{
+            --bg:#f6f7fb; --card:#ffffff; --text:#111827; --muted:#6b7280;
+            --accent:#2563eb; --accent2:#7c3aed; --border:rgba(17,24,39,.12);
+            --danger:#b00020; --field:#f3f4f6;
+        }
+        body{
+            margin:0; padding:28px;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            background: var(--bg);
+            color:var(--text);
+            box-sizing: border-box;
+        }
+        .wrap{ max-width:780px; margin: auto; width: 100%;}
+        .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+        .brand{ font-weight:800; letter-spacing:.6px; }
+        .toggle{
+            border:1px solid var(--border); background:transparent; color:var(--text);
+            padding:10px 12px; border-radius:12px; cursor:pointer;
+        }
+        .card{
+            border:1px solid var(--border);
+            background: linear-gradient(180deg, rgba(255,255,255,.06), transparent 50%), var(--card);
+            border-radius:16px; padding:18px;
+            box-shadow: 0 20px 60px rgba(0,0,0,.25);
+        }
+        h2{ margin:0 0 6px 0; }
+        .muted{ color:var(--muted); font-size:14px; margin:0 0 14px 0; }
+        .row{ margin:12px 0; }
+        label{ display:block; margin-bottom:6px; font-weight:700; }
+        input{
+            width:100%; padding:11px 12px; font-size:16px; box-sizing:border-box;
+            border-radius:12px; border:1px solid var(--border);
+            background:var(--field); color:var(--text);
+            outline:none;
+        }
+        input:focus{ border-color: rgba(110,168,255,.55); box-shadow:0 0 0 4px rgba(110,168,255,.18); }
+        .btns{ display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+        button{
+            padding:10px 14px; font-size:16px; cursor:pointer; border-radius:12px;
+            border:1px solid var(--border); background:transparent; color:var(--text);
+        }
+        .primary{
+            border:none;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color:white; font-weight:700;
+        }
+        button:disabled{ opacity:.55; cursor:not-allowed; }
+        .result{
+            margin-top:14px; padding:12px; border-radius:12px;
+            border:1px dashed var(--border);
+            background: rgba(255,255,255,.06);
+            word-break: break-word;
+        }
+        .error{ color:var(--danger); margin-top:10px; font-weight:600; }
+        .hidden{ display:none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="brand">STAFF · LICENSE</div>
+        <button id="themeBtn" class="toggle" type="button">Тема</button>
+    </div>
+
+    <div class="card">
+        <div id="authView">
+            <h2>Доступ к генератору</h2>
+            <p class="muted">Введите пароль. После успешного входа доступ сохраняется в рамках текущей сессии браузера.</p>
+
+            <div class="row">
+                <label for="password">Пароль</label>
+                <input id="password" type="password" autocomplete="current-password" />
+            </div>
+
+            <div class="btns">
+                <button id="btnLogin" class="primary" type="button">Войти</button>
+                <button id="btnLogout" type="button" class="hidden">Выйти</button>
+            </div>
+
+            <div id="authErr" class="error hidden"></div>
+        </div>
+
+        <div id="genView" class="hidden">
+            <h2>Генерация лицензионного ключа</h2>
+            <p class="muted">Введите Device ID, затем нажмите «Сгенерировать».</p>
+
+            <div class="row">
+                <label for="deviceId">Device ID</label>
+                <input id="deviceId" type="text" placeholder="Например: ABCD-EF12-3456" autocomplete="off" />
+            </div>
+
+            <div class="btns"><button id="btnGen" class="primary" type="button">Сгенерировать</button>
+                <button id="btnCopy" type="button" disabled>Скопировать</button>
+                <button id="btnExit" type="button">Выйти</button>
+            </div>
+
+            <div id="genErr" class="error hidden"></div>
+
+            <div id="outWrap" class="hidden">
+                <div class="result">
+                    <div class="muted">Лицензионный ключ</div>
+                    <div id="outKey" style="font-size:18px; font-weight:800; margin-top:6px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===== theme =====
+    const themeBtn = document.getElementById('themeBtn');
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    themeBtn.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    });
+
+    // ===== views =====
+    const authView = document.getElementById('authView');
+    const genView = document.getElementById('genView');
+
+    const passwordEl = document.getElementById('password');
+    const btnLogin = document.getElementById('btnLogin');
+    const btnLogout = document.getElementById('btnLogout');
+
+    const deviceIdEl = document.getElementById('deviceId');
+    const btnGen = document.getElementById('btnGen');
+    const btnCopy = document.getElementById('btnCopy');
+    const btnExit = document.getElementById('btnExit');
+
+    const outWrap = document.getElementById('outWrap');
+    const outKey = document.getElementById('outKey');
+
+    const authErr = document.getElementById('authErr');
+    const genErr = document.getElementById('genErr');
+
+    function show(el){ el.classList.remove('hidden'); }
+    function hide(el){ el.classList.add('hidden'); }
+    function setErr(el, msg){
+        if (!msg) { hide(el); el.textContent=''; return; }
+        el.textContent = msg; show(el);
+    }
+
+    function setAuthed(token){
+        sessionStorage.setItem('license_token', token);
+        hide(authView); show(genView);
+        setErr(authErr, '');
+        btnCopy.disabled = true;
+        hide(outWrap);
+        outKey.textContent = '';
+    }
+
+    function clearAuthed(){
+        sessionStorage.removeItem('license_token');
+        show(authView); hide(genView);
+        passwordEl.value = '';
+        setErr(genErr, '');
+        btnCopy.disabled = true;
+        hide(outWrap);
+        outKey.textContent = '';
+    }
+
+    // автопереход, если токен уже есть
+    const token0 = sessionStorage.getItem('license_token');
+    if (token0) setAuthed(token0);
+
+    // ===== auth =====
+    btnLogin.addEventListener('click', async () => {
+        setErr(authErr, '');
+        const pwd = (passwordEl.value || '').trim();
+        if (!pwd) { setErr(authErr, 'Пароль не заполнен.'); return; }
+
+        try{
+            const res = await fetch('/api/v1/license/auth', {
+                method: 'POST',
+                headers: { 'Content-Type':'application/json' },
+                body: JSON.stringify({ password: pwd })
+            });
+
+            if (!res.ok){
+                throw new Error('Неверный пароль.');
+            }
+            const token = await res.text();
+            setAuthed(token);
+        }catch(e){
+            setErr(authErr, e.message || 'Ошибка входа.');
+        }
+    });
+
+    btnExit.addEventListener('click', () => clearAuthed());
+    btnLogout.addEventListener('click', () => clearAuthed());
+
+    // ===== generate =====
+    btnGen.addEventListener('click', async () => {
+        setErr(genErr, '');
+        hide(outWrap);
+        btnCopy.disabled = true;
+
+        const token = sessionStorage.getItem('license_token');
+        if (!token) { clearAuthed(); return; }
+
+        const deviceId = (deviceIdEl.value || '').trim();
+        if (!deviceId) { setErr(genErr, 'Device ID не заполнен.'); return; }
+
+        try{
+            const url = '/api/v1/license/?deviceId=' + encodeURIComponent(deviceId);
+            const res = await fetch(url, {
+                method: 'GET',
+                headers: { 'X-LICENSE-TOKEN': token }
+            });
+
+            if (res.status === 401){
+                clearAuthed();
+                setErr(authErr, 'Сессия завершена. Введите пароль заново.');
+                return;}
+            if (!res.ok){
+                const text = await res.text().catch(() => '');
+                throw new Error(text || ('Ошибка запроса: ' + res.status));
+            }
+
+            const key = await res.text();
+            outKey.textContent = key;
+            show(outWrap);
+            btnCopy.disabled = false;
+        }catch(e){
+            setErr(genErr, e.message || 'Ошибка при генерации ключа.');
+        }
+    });
+
+    btnCopy.addEventListener('click', async () => {
+        setErr(genErr, '');
+        try{
+            await navigator.clipboard.writeText(outKey.textContent || '');
+            const old = btnCopy.textContent;
+            btnCopy.textContent = 'Скопировано';
+            setTimeout(() => btnCopy.textContent = old, 1200);
+        }catch{
+            setErr(genErr, 'Не удалось скопировать. Скопируйте вручную.');
+        }
+    });
+</script>
+</body>
+</html>
